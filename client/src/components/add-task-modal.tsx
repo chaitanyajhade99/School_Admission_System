@@ -109,6 +109,7 @@ export function AddTaskModal({ open, onOpenChange, familyMembers }: AddTaskModal
                     <Textarea 
                       placeholder="Additional details..."
                       {...field}
+                      value={field.value || ""}
                       data-testid="input-task-description"
                     />
                   </FormControl>
@@ -167,7 +168,7 @@ export function AddTaskModal({ open, onOpenChange, familyMembers }: AddTaskModal
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Priority</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <Select onValueChange={field.onChange} defaultValue={field.value || ""}>
                       <FormControl>
                         <SelectTrigger data-testid="select-priority">
                           <SelectValue />
@@ -196,7 +197,8 @@ export function AddTaskModal({ open, onOpenChange, familyMembers }: AddTaskModal
                         min="1" 
                         max="50" 
                         {...field}
-                        onChange={(e) => field.onChange(parseInt(e.target.value))}
+                        value={field.value || 10}
+                        onChange={(e) => field.onChange(parseInt(e.target.value) || 10)}
                         data-testid="input-points"
                       />
                     </FormControl>

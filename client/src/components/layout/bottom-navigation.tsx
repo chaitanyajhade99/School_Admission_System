@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter";
-import { Home, CheckSquare, Users, User } from "lucide-react";
+import { Home, BookOpen, GraduationCap, Phone } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export function BottomNavigation() {
@@ -7,9 +7,9 @@ export function BottomNavigation() {
 
   const navItems = [
     { href: "/", icon: Home, label: "Home", testId: "nav-home" },
-    { href: "/tasks", icon: CheckSquare, label: "Tasks", testId: "nav-tasks" },
-    { href: "/family", icon: Users, label: "Family", testId: "nav-family" },
-    { href: "/profile", icon: User, label: "Profile", testId: "nav-profile" },
+    { href: "/programs", icon: BookOpen, label: "Programs", testId: "nav-programs" },
+    { href: "/admissions", icon: GraduationCap, label: "Apply", testId: "nav-admissions" },
+    { href: "/contact", icon: Phone, label: "Contact", testId: "nav-contact" },
   ];
 
   return (

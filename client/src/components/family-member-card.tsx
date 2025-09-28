@@ -17,14 +17,16 @@ export function FamilyMemberCard({
   "data-testid": testId 
 }: FamilyMemberCardProps) {
   const getStatusColor = () => {
-    if (member.points >= 300) return "bg-primary";
-    if (member.points >= 150) return "bg-accent";
+    const points = member.points || 0;
+    if (points >= 300) return "bg-primary";
+    if (points >= 150) return "bg-accent";
     return "bg-muted";
   };
 
   const getPointsBadgeColor = () => {
-    if (member.points >= 300) return "bg-primary/10 text-primary";
-    if (member.points >= 150) return "bg-accent/10 text-accent";
+    const points = member.points || 0;
+    if (points >= 300) return "bg-primary/10 text-primary";
+    if (points >= 150) return "bg-accent/10 text-accent";
     return "bg-secondary/10 text-secondary";
   };
 

@@ -1,38 +1,67 @@
-import { Bell, Home } from "lucide-react";
+import { GraduationCap, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useState } from "react";
+import { ChatbotWidget } from "@/components/chatbot-widget";
 
 export function TopNavigation() {
+  const [showChatbot, setShowChatbot] = useState(false);
+
   return (
-    <header className="bg-card border-b border-border sticky top-0 z-40">
-      <div className="max-w-md mx-auto px-4 py-3 flex items-center justify-between">
-        <div className="flex items-center space-x-3">
-          <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
-            <Home className="text-primary-foreground h-4 w-4" />
+    <>
+      <header className="bg-card border-b border-border sticky top-0 z-40">
+        <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
+          <div className="flex items-center space-x-3">
+            <div className="w-10 h-10 bg-primary rounded-lg flex items-center justify-center">
+              <GraduationCap className="text-primary-foreground h-6 w-6" />
+            </div>
+            <div>
+              <h1 className="font-bold text-lg text-foreground">Greenwood Elementary</h1>
+              <p className="text-sm text-muted-foreground hidden sm:block">Academy</p>
+            </div>
           </div>
-          <h1 className="font-bold text-lg text-foreground">ChoreShare</h1>
-        </div>
-        <div className="flex items-center space-x-3">
-          <Button 
-            variant="ghost" 
-            size="sm" 
-            className="relative p-2"
-            data-testid="button-notifications"
-          >
-            <Bell className="h-5 w-5 text-muted-foreground" />
-            <span className="absolute -top-1 -right-1 w-4 h-4 bg-destructive rounded-full text-xs text-destructive-foreground flex items-center justify-center">
-              3
-            </span>
-          </Button>
-          <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center">
-            <img 
-              src="https://pixabay.com/get/gc3228d3344b63baad3512ac3074bfbd45dd90638cfddd8a47487a9546a766f02ec8caf4ef327e72a201589d3a230219a1029cecc8a98c4ab7c6c830a2e0b2cb0_1280.jpg" 
-              alt="Sarah profile" 
-              className="w-8 h-8 rounded-full object-cover"
-              data-testid="avatar-current-user"
-            />
+          
+          {/* Desktop Navigation */}
+          <nav className="hidden md:flex items-center space-x-6">
+            <a href="/" className="text-muted-foreground hover:text-foreground transition-colors">
+              Home
+            </a>
+            <a href="/programs" className="text-muted-foreground hover:text-foreground transition-colors">
+              Programs
+            </a>
+            <a href="/admissions" className="text-muted-foreground hover:text-foreground transition-colors">
+              Admissions
+            </a>
+            <a href="/about" className="text-muted-foreground hover:text-foreground transition-colors">
+              About
+            </a>
+            <a href="/contact" className="text-muted-foreground hover:text-foreground transition-colors">
+              Contact
+            </a>
+          </nav>
+          
+          <div className="flex items-center space-x-3">
+            <Button 
+              variant="ghost" 
+              size="sm" 
+              className="relative p-2"
+              onClick={() => setShowChatbot(true)}
+              data-testid="button-chat-assistant"
+            >
+              <MessageCircle className="h-5 w-5 text-muted-foreground" />
+              <span className="absolute -top-1 -right-1 w-3 h-3 bg-primary rounded-full"></span>
+            </Button>
+            
+            <Button size="sm" data-testid="button-apply-now-header">
+              Apply Now
+            </Button>
           </div>
         </div>
-      </div>
-    </header>
+      </header>
+      
+      <ChatbotWidget 
+        open={showChatbot} 
+        onOpenChange={setShowChatbot}
+      />
+    </>
   );
 }

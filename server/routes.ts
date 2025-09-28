@@ -1,125 +1,203 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertTaskSchema, updateTaskSchema, insertFamilyMemberSchema } from "@shared/schema";
+import { 
+  insertStudentSchema, 
+  insertApplicationSchema, 
+  insertInquirySchema,
+  insertChatLogSchema,
+  updateApplicationSchema 
+} from "@shared/schema";
+import { generateSchoolAdmissionResponse, generateInquiryResponse } from "./gemini";
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  // Get default household (for demo purposes, using first household)
-  app.get("/api/household", async (req, res) => {
+  // Schools routes
+  app.get("/api/schools", async (req, res) => {
     try {
-      const households = Array.from((storage as any).households.values());
-      const household = households[0];
-      if (!household) {
-        return res.status(404).json({ message: "No household found" });
-      }
-      res.json(household);
+      const schools = await storage.getSchools();
+      res.json(schools);
     } catch (error) {
-      res.status(500).json({ message: "Failed to get household" });
+      res.status(500).json({ message: "Failed to get schools" });
     }
   });
 
-  // Family members routes
-  app.get("/api/family/:householdId", async (req, res) => {
-    try {
-      const { householdId } = req.params;
-      const members = await storage.getFamilyMembers(householdId);
-      res.json(members);
-    } catch (error) {
-      res.status(500).json({ message: "Failed to get family members" });
-    }
-  });
-
-  app.post("/api/family", async (req, res) => {
-    try {
-      const validatedData = insertFamilyMemberSchema.parse(req.body);
-      const member = await storage.createFamilyMember(validatedData);
-      res.status(201).json(member);
-    } catch (error) {
-      res.status(400).json({ message: "Invalid family member data" });
-    }
-  });
-
-  // Tasks routes
-  app.get("/api/tasks/:householdId", async (req, res) => {
-    try {
-      const { householdId } = req.params;
-      const tasks = await storage.getTasks(householdId);
-      res.json(tasks);
-    } catch (error) {
-      res.status(500).json({ message: "Failed to get tasks" });
-    }
-  });
-
-  app.get("/api/tasks/assignee/:assigneeId", async (req, res) => {
-    try {
-      const { assigneeId } = req.params;
-      const tasks = await storage.getTasksByAssignee(assigneeId);
-      res.json(tasks);
-    } catch (error) {
-      res.status(500).json({ message: "Failed to get tasks for assignee" });
-    }
-  });
-
-  app.post("/api/tasks", async (req, res) => {
-    try {
-      const validatedData = insertTaskSchema.parse(req.body);
-      const task = await storage.createTask(validatedData);
-      res.status(201).json(task);
-    } catch (error) {
-      res.status(400).json({ message: "Invalid task data" });
-    }
-  });
-
-  app.patch("/api/tasks/:id", async (req, res) => {
+  app.get("/api/schools/:id", async (req, res) => {
     try {
       const { id } = req.params;
-      const validatedData = updateTaskSchema.parse(req.body);
-      const task = await storage.updateTask(id, validatedData);
-      
-      if (!task) {
-        return res.status(404).json({ message: "Task not found" });
+      const school = await storage.getSchool(id);
+      if (!school) {
+        return res.status(404).json({ message: "School not found" });
       }
-      
-      res.json(task);
+      res.json(school);
     } catch (error) {
-      res.status(400).json({ message: "Invalid task update data" });
+      res.status(500).json({ message: "Failed to get school" });
     }
   });
 
-  app.post("/api/tasks/:id/complete", async (req, res) => {
+  // Programs routes
+  app.get("/api/programs", async (req, res) => {
     try {
-      const { id } = req.params;
-      const { completedBy } = req.body;
-      
-      if (!completedBy) {
-        return res.status(400).json({ message: "completedBy is required" });
-      }
-      
-      const task = await storage.completeTask(id, completedBy);
-      
-      if (!task) {
-        return res.status(404).json({ message: "Task not found" });
-      }
-      
-      res.json(task);
+      const { schoolId } = req.query;
+      const programs = await storage.getPrograms(schoolId as string);
+      res.json(programs);
     } catch (error) {
-      res.status(500).json({ message: "Failed to complete task" });
+      res.status(500).json({ message: "Failed to get programs" });
     }
   });
 
-  app.delete("/api/tasks/:id", async (req, res) => {
+  app.get("/api/programs/:id", async (req, res) => {
     try {
       const { id } = req.params;
-      const deleted = await storage.deleteTask(id);
+      const program = await storage.getProgram(id);
+      if (!program) {
+        return res.status(404).json({ message: "Program not found" });
+      }
+      res.json(program);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to get program" });
+    }
+  });
+
+  // Students routes
+  app.get("/api/students", async (req, res) => {
+    try {
+      const students = await storage.getStudents();
+      res.json(students);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to get students" });
+    }
+  });
+
+  app.post("/api/students", async (req, res) => {
+    try {
+      const validatedData = insertStudentSchema.parse(req.body);
+      const student = await storage.createStudent(validatedData);
+      res.status(201).json(student);
+    } catch (error) {
+      res.status(400).json({ message: "Invalid student data" });
+    }
+  });
+
+  // Applications routes
+  app.get("/api/applications", async (req, res) => {
+    try {
+      const { programId } = req.query;
+      const applications = await storage.getApplications(programId as string);
+      res.json(applications);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to get applications" });
+    }
+  });
+
+  app.post("/api/applications", async (req, res) => {
+    try {
+      const validatedData = insertApplicationSchema.parse(req.body);
+      const application = await storage.createApplication(validatedData);
+      res.status(201).json(application);
+    } catch (error) {
+      res.status(400).json({ message: "Invalid application data" });
+    }
+  });
+
+  app.patch("/api/applications/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const validatedData = updateApplicationSchema.parse(req.body);
+      const application = await storage.updateApplication(id, validatedData);
       
-      if (!deleted) {
-        return res.status(404).json({ message: "Task not found" });
+      if (!application) {
+        return res.status(404).json({ message: "Application not found" });
       }
       
-      res.status(204).send();
+      res.json(application);
     } catch (error) {
-      res.status(500).json({ message: "Failed to delete task" });
+      res.status(400).json({ message: "Invalid application update data" });
     }
+  });
+
+  // Inquiries routes
+  app.get("/api/inquiries", async (req, res) => {
+    try {
+      const inquiries = await storage.getInquiries();
+      res.json(inquiries);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to get inquiries" });
+    }
+  });
+
+  app.post("/api/inquiries", async (req, res) => {
+    try {
+      const validatedData = insertInquirySchema.parse(req.body);
+      const inquiry = await storage.createInquiry(validatedData);
+      res.status(201).json(inquiry);
+    } catch (error) {
+      res.status(400).json({ message: "Invalid inquiry data" });
+    }
+  });
+
+  // Chatbot routes
+  app.post("/api/chat", async (req, res) => {
+    try {
+      const { message, sessionId, context } = req.body;
+      
+      if (!message || !sessionId) {
+        return res.status(400).json({ message: "Message and sessionId are required" });
+      }
+
+      // Generate AI response
+      const botResponse = await generateSchoolAdmissionResponse(message, context);
+      
+      // Log the conversation
+      await storage.createChatLog({
+        sessionId,
+        userMessage: message,
+        botResponse: botResponse.message,
+        userType: "visitor",
+        metadata: { context, intent: botResponse.intent }
+      });
+
+      res.json(botResponse);
+    } catch (error) {
+      console.error("Chat error:", error);
+      res.status(500).json({ message: "Failed to process chat message" });
+    }
+  });
+
+  app.get("/api/chat/:sessionId", async (req, res) => {
+    try {
+      const { sessionId } = req.params;
+      const chatLogs = await storage.getChatLogs(sessionId);
+      res.json(chatLogs);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to get chat history" });
+    }
+  });
+
+  // AI-powered inquiry response generation (for admin use)
+  app.post("/api/inquiries/:id/generate-response", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const inquiry = await storage.getInquiries();
+      const targetInquiry = inquiry.find(i => i.id === id);
+      
+      if (!targetInquiry) {
+        return res.status(404).json({ message: "Inquiry not found" });
+      }
+
+      const generatedResponse = await generateInquiryResponse(
+        targetInquiry.subject, 
+        targetInquiry.message
+      );
+      
+      res.json({ suggestedResponse: generatedResponse });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to generate response" });
+    }
+  });
+
+  // Health check
+  app.get("/api/health", (req, res) => {
+    res.json({ status: "ok", service: "school-admission-api" });
   });
 
   const httpServer = createServer(app);

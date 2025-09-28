@@ -1,245 +1,309 @@
 import { 
-  type Household, 
-  type FamilyMember, 
-  type Task,
-  type InsertHousehold,
-  type InsertFamilyMember,
-  type InsertTask,
-  type UpdateTask
+  type School, 
+  type Program, 
+  type Student,
+  type Application,
+  type Inquiry,
+  type ChatLog,
+  type InsertSchool,
+  type InsertProgram,
+  type InsertStudent,
+  type InsertApplication,
+  type InsertInquiry,
+  type InsertChatLog,
+  type UpdateApplication
 } from "@shared/schema";
 import { randomUUID } from "crypto";
 
 export interface IStorage {
-  // Households
-  getHousehold(id: string): Promise<Household | undefined>;
-  createHousehold(household: InsertHousehold): Promise<Household>;
+  // Schools
+  getSchool(id: string): Promise<School | undefined>;
+  getSchools(): Promise<School[]>;
+  createSchool(school: InsertSchool): Promise<School>;
   
-  // Family Members
-  getFamilyMembers(householdId: string): Promise<FamilyMember[]>;
-  getFamilyMember(id: string): Promise<FamilyMember | undefined>;
-  createFamilyMember(member: InsertFamilyMember): Promise<FamilyMember>;
-  updateFamilyMemberPoints(id: string, points: number): Promise<FamilyMember | undefined>;
+  // Programs
+  getPrograms(schoolId?: string): Promise<Program[]>;
+  getProgram(id: string): Promise<Program | undefined>;
+  createProgram(program: InsertProgram): Promise<Program>;
   
-  // Tasks
-  getTasks(householdId: string): Promise<Task[]>;
-  getTasksByAssignee(assigneeId: string): Promise<Task[]>;
-  getTask(id: string): Promise<Task | undefined>;
-  createTask(task: InsertTask): Promise<Task>;
-  updateTask(id: string, updates: UpdateTask): Promise<Task | undefined>;
-  deleteTask(id: string): Promise<boolean>;
-  completeTask(id: string, completedBy: string): Promise<Task | undefined>;
+  // Students
+  getStudents(): Promise<Student[]>;
+  getStudent(id: string): Promise<Student | undefined>;
+  createStudent(student: InsertStudent): Promise<Student>;
+  
+  // Applications
+  getApplications(programId?: string): Promise<Application[]>;
+  getApplication(id: string): Promise<Application | undefined>;
+  createApplication(application: InsertApplication): Promise<Application>;
+  updateApplication(id: string, updates: UpdateApplication): Promise<Application | undefined>;
+  
+  // Inquiries
+  getInquiries(): Promise<Inquiry[]>;
+  createInquiry(inquiry: InsertInquiry): Promise<Inquiry>;
+  
+  // Chat Logs
+  getChatLogs(sessionId?: string): Promise<ChatLog[]>;
+  createChatLog(chatLog: InsertChatLog): Promise<ChatLog>;
 }
 
 export class MemStorage implements IStorage {
-  private households: Map<string, Household>;
-  private familyMembers: Map<string, FamilyMember>;
-  private tasks: Map<string, Task>;
+  private schools: Map<string, School>;
+  private programs: Map<string, Program>;
+  private students: Map<string, Student>;
+  private applications: Map<string, Application>;
+  private inquiries: Map<string, Inquiry>;
+  private chatLogs: Map<string, ChatLog>;
 
   constructor() {
-    this.households = new Map();
-    this.familyMembers = new Map();
-    this.tasks = new Map();
+    this.schools = new Map();
+    this.programs = new Map();
+    this.students = new Map();
+    this.applications = new Map();
+    this.inquiries = new Map();
+    this.chatLogs = new Map();
     
-    // Initialize with sample household and family
+    // Initialize with sample data
     this.initSampleData();
   }
 
   private async initSampleData() {
-    // Create sample household
-    const household = await this.createHousehold({ name: "Johnson Family" });
-    
-    // Create sample family members
-    const sarah = await this.createFamilyMember({
-      householdId: household.id,
-      name: "Sarah",
-      email: "sarah@example.com",
-      avatar: "https://pixabay.com/get/gc3228d3344b63baad3512ac3074bfbd45dd90638cfddd8a47487a9546a766f02ec8caf4ef327e72a201589d3a230219a1029cecc8a98c4ab7c6c830a2e0b2cb0_1280.jpg",
-      points: 420,
-    });
-    
-    const mike = await this.createFamilyMember({
-      householdId: household.id,
-      name: "Mike",
-      email: "mike@example.com",
-      avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=100&h=100&q=80",
-      points: 185,
-    });
-    
-    const emma = await this.createFamilyMember({
-      householdId: household.id,
-      name: "Emma",
-      email: "emma@example.com",
-      avatar: "https://images.unsplash.com/photo-1544005313-94ddf0286df2?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=100&h=100&q=80",
-      points: 95,
-    });
-    
-    const alex = await this.createFamilyMember({
-      householdId: household.id,
-      name: "Alex",
-      email: "alex@example.com",
-      avatar: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=100&h=100&q=80",
-      points: 65,
-    });
-
-    // Create sample tasks
-    const now = new Date();
-    const tomorrow = new Date(now);
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    
-    await this.createTask({
-      householdId: household.id,
-      title: "Take out trash",
-      assignedTo: mike.id,
-      createdBy: sarah.id,
-      points: 10,
-      priority: "urgent",
-      dueDate: new Date(now.getTime() - 2 * 60 * 60 * 1000), // 2 hours ago
-    });
-    
-    await this.createTask({
-      householdId: household.id,
-      title: "Vacuum living room",
-      assignedTo: emma.id,
-      createdBy: sarah.id,
-      points: 15,
-      priority: "normal",
-      dueDate: new Date(now.getTime() + 8 * 60 * 60 * 1000), // 8 hours from now
-    });
-    
-    await this.createTask({
-      householdId: household.id,
-      title: "Load dishwasher",
-      assignedTo: alex.id,
-      createdBy: sarah.id,
-      points: 8,
-      priority: "normal",
-      dueDate: new Date(now.getTime() + 10 * 60 * 60 * 1000), // 10 hours from now
-    });
-    
-    // Create completed task
-    const completedTask = await this.createTask({
-      householdId: household.id,
-      title: "Make beds",
-      assignedTo: sarah.id,
-      createdBy: sarah.id,
-      points: 5,
-      priority: "normal",
-      dueDate: new Date(now.getTime() + 2 * 60 * 60 * 1000),
-    });
-    
-    await this.completeTask(completedTask.id, sarah.id);
-  }
-
-  async getHousehold(id: string): Promise<Household | undefined> {
-    return this.households.get(id);
-  }
-
-  async createHousehold(insertHousehold: InsertHousehold): Promise<Household> {
-    const id = randomUUID();
-    const household: Household = {
-      ...insertHousehold,
-      id,
-      createdAt: new Date(),
-    };
-    this.households.set(id, household);
-    return household;
-  }
-
-  async getFamilyMembers(householdId: string): Promise<FamilyMember[]> {
-    return Array.from(this.familyMembers.values()).filter(
-      (member) => member.householdId === householdId && member.isActive
-    );
-  }
-
-  async getFamilyMember(id: string): Promise<FamilyMember | undefined> {
-    return this.familyMembers.get(id);
-  }
-
-  async createFamilyMember(insertMember: InsertFamilyMember): Promise<FamilyMember> {
-    const id = randomUUID();
-    const member: FamilyMember = {
-      ...insertMember,
-      id,
-      points: insertMember.points || 0,
+    // Create sample school
+    const school = await this.createSchool({
+      name: "Greenwood Elementary Academy",
+      description: "A premier elementary school dedicated to nurturing young minds through innovative learning approaches and character development.",
+      address: "123 Education Lane, Springfield, ST 12345",
+      phone: "(555) 123-4567",
+      email: "admissions@greenwood-academy.edu",
+      website: "https://greenwood-academy.edu",
       isActive: true,
-      createdAt: new Date(),
-    };
-    this.familyMembers.set(id, member);
-    return member;
-  }
-
-  async updateFamilyMemberPoints(id: string, points: number): Promise<FamilyMember | undefined> {
-    const member = this.familyMembers.get(id);
-    if (!member) return undefined;
+    });
     
-    const updated = { ...member, points };
-    this.familyMembers.set(id, updated);
-    return updated;
+    // Create sample programs
+    const kindergarten = await this.createProgram({
+      schoolId: school.id,
+      name: "Kindergarten Program",
+      description: "Foundation learning program for ages 5-6 focusing on literacy, numeracy, and social skills.",
+      grade: "K",
+      capacity: 60,
+      tuitionFee: 850000, // $8,500 in cents
+      applicationDeadline: new Date('2024-03-15'),
+      isActive: true,
+    });
+    
+    const elementary = await this.createProgram({
+      schoolId: school.id,
+      name: "Elementary Program",
+      description: "Comprehensive elementary education for grades 1-5 with STEM focus and arts integration.",
+      grade: "1-5",
+      capacity: 150,
+      tuitionFee: 950000, // $9,500 in cents
+      applicationDeadline: new Date('2024-02-28'),
+      isActive: true,
+    });
+    
+    // Create sample students
+    const student1 = await this.createStudent({
+      firstName: "Emma",
+      lastName: "Johnson",
+      email: null,
+      phone: null,
+      dateOfBirth: new Date('2018-05-15'),
+      grade: "K",
+      parentName: "Sarah Johnson",
+      parentEmail: "sarah.johnson@email.com",
+      parentPhone: "(555) 987-6543",
+    });
+    
+    const student2 = await this.createStudent({
+      firstName: "Liam",
+      lastName: "Smith",
+      email: null,
+      phone: null,
+      dateOfBirth: new Date('2016-08-22'),
+      grade: "2",
+      parentName: "Michael Smith",
+      parentEmail: "michael.smith@email.com",
+      parentPhone: "(555) 456-7890",
+    });
+    
+    // Create sample applications
+    await this.createApplication({
+      studentId: student1.id,
+      programId: kindergarten.id,
+      status: "pending",
+      notes: null,
+      documents: null,
+      reviewedAt: null,
+      reviewedBy: null,
+    });
+    
+    await this.createApplication({
+      studentId: student2.id,
+      programId: elementary.id,
+      status: "under_review",
+      notes: "Excellent academic record from previous school",
+      documents: null,
+      reviewedAt: null,
+      reviewedBy: null,
+    });
+    
+    // Create sample inquiries
+    await this.createInquiry({
+      name: "Jennifer Davis",
+      email: "jennifer.davis@email.com",
+      phone: "(555) 234-5678",
+      subject: "Enrollment Information",
+      message: "Hi, I'm interested in enrolling my 6-year-old daughter for the next academic year. Could you provide information about your kindergarten program and the application process?",
+      status: "new",
+      respondedAt: null,
+    });
+    
+    await this.createInquiry({
+      name: "Robert Wilson",
+      email: "robert.wilson@email.com",
+      phone: "(555) 345-6789",
+      subject: "After School Programs",
+      message: "Do you offer any after-school programs or extended care options? I work until 6 PM and would need childcare.",
+      status: "responded",
+      respondedAt: new Date(),
+    });
   }
 
-  async getTasks(householdId: string): Promise<Task[]> {
-    return Array.from(this.tasks.values()).filter(
-      (task) => task.householdId === householdId
-    );
+  // Schools
+  async getSchool(id: string): Promise<School | undefined> {
+    return this.schools.get(id);
   }
 
-  async getTasksByAssignee(assigneeId: string): Promise<Task[]> {
-    return Array.from(this.tasks.values()).filter(
-      (task) => task.assignedTo === assigneeId
-    );
+  async getSchools(): Promise<School[]> {
+    return Array.from(this.schools.values()).filter(school => school.isActive);
   }
 
-  async getTask(id: string): Promise<Task | undefined> {
-    return this.tasks.get(id);
-  }
-
-  async createTask(insertTask: InsertTask): Promise<Task> {
+  async createSchool(insertSchool: InsertSchool): Promise<School> {
     const id = randomUUID();
-    const task: Task = {
-      ...insertTask,
+    const school: School = {
+      ...insertSchool,
       id,
-      isCompleted: false,
-      completedAt: null,
-      completedBy: null,
-      priority: insertTask.priority || "normal",
       createdAt: new Date(),
     };
-    this.tasks.set(id, task);
-    return task;
+    this.schools.set(id, school);
+    return school;
   }
 
-  async updateTask(id: string, updates: UpdateTask): Promise<Task | undefined> {
-    const task = this.tasks.get(id);
-    if (!task) return undefined;
-    
-    const updated = { ...task, ...updates };
-    this.tasks.set(id, updated);
-    return updated;
-  }
-
-  async deleteTask(id: string): Promise<boolean> {
-    return this.tasks.delete(id);
-  }
-
-  async completeTask(id: string, completedBy: string): Promise<Task | undefined> {
-    const task = this.tasks.get(id);
-    if (!task) return undefined;
-    
-    const updated = {
-      ...task,
-      isCompleted: true,
-      completedAt: new Date(),
-      completedBy,
-    };
-    this.tasks.set(id, updated);
-    
-    // Award points to the person who completed the task
-    const member = this.familyMembers.get(completedBy);
-    if (member) {
-      await this.updateFamilyMemberPoints(completedBy, member.points + task.points);
+  // Programs
+  async getPrograms(schoolId?: string): Promise<Program[]> {
+    const programs = Array.from(this.programs.values()).filter(program => program.isActive);
+    if (schoolId) {
+      return programs.filter(program => program.schoolId === schoolId);
     }
+    return programs;
+  }
+
+  async getProgram(id: string): Promise<Program | undefined> {
+    return this.programs.get(id);
+  }
+
+  async createProgram(insertProgram: InsertProgram): Promise<Program> {
+    const id = randomUUID();
+    const program: Program = {
+      ...insertProgram,
+      id,
+      createdAt: new Date(),
+    };
+    this.programs.set(id, program);
+    return program;
+  }
+
+  // Students
+  async getStudents(): Promise<Student[]> {
+    return Array.from(this.students.values());
+  }
+
+  async getStudent(id: string): Promise<Student | undefined> {
+    return this.students.get(id);
+  }
+
+  async createStudent(insertStudent: InsertStudent): Promise<Student> {
+    const id = randomUUID();
+    const student: Student = {
+      ...insertStudent,
+      id,
+      createdAt: new Date(),
+    };
+    this.students.set(id, student);
+    return student;
+  }
+
+  // Applications
+  async getApplications(programId?: string): Promise<Application[]> {
+    const applications = Array.from(this.applications.values());
+    if (programId) {
+      return applications.filter(app => app.programId === programId);
+    }
+    return applications;
+  }
+
+  async getApplication(id: string): Promise<Application | undefined> {
+    return this.applications.get(id);
+  }
+
+  async createApplication(insertApplication: InsertApplication): Promise<Application> {
+    const id = randomUUID();
+    const application: Application = {
+      ...insertApplication,
+      id,
+      submittedAt: new Date(),
+      createdAt: new Date(),
+    };
+    this.applications.set(id, application);
+    return application;
+  }
+
+  async updateApplication(id: string, updates: UpdateApplication): Promise<Application | undefined> {
+    const application = this.applications.get(id);
+    if (!application) return undefined;
     
+    const updated = { ...application, ...updates };
+    if (updates.status && updates.status !== application.status) {
+      updated.reviewedAt = new Date();
+    }
+    this.applications.set(id, updated);
     return updated;
+  }
+
+  // Inquiries
+  async getInquiries(): Promise<Inquiry[]> {
+    return Array.from(this.inquiries.values());
+  }
+
+  async createInquiry(insertInquiry: InsertInquiry): Promise<Inquiry> {
+    const id = randomUUID();
+    const inquiry: Inquiry = {
+      ...insertInquiry,
+      id,
+      createdAt: new Date(),
+    };
+    this.inquiries.set(id, inquiry);
+    return inquiry;
+  }
+
+  // Chat Logs
+  async getChatLogs(sessionId?: string): Promise<ChatLog[]> {
+    const logs = Array.from(this.chatLogs.values());
+    if (sessionId) {
+      return logs.filter(log => log.sessionId === sessionId);
+    }
+    return logs;
+  }
+
+  async createChatLog(insertChatLog: InsertChatLog): Promise<ChatLog> {
+    const id = randomUUID();
+    const chatLog: ChatLog = {
+      ...insertChatLog,
+      id,
+      timestamp: new Date(),
+    };
+    this.chatLogs.set(id, chatLog);
+    return chatLog;
   }
 }
 
