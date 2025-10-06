@@ -9,7 +9,7 @@ import { ChatbotWidget } from "@/components/chatbot-widget";
 import { Link } from "wouter";
 
 export default function Homepage() {
-  const [showChatbot, setShowChatbot] = useState(false);
+  // Removed local chatbot state; handled by TopNavigation
 
   const programs = [
     {
@@ -17,7 +17,7 @@ export default function Homepage() {
       name: "Kindergarten Program",
       grade: "K",
       description: "Foundation learning for ages 5-6 focusing on literacy, numeracy, and social skills",
-      tuition: "$8,500/year",
+      tuition: "₹75,000/year",
       features: ["Small class sizes", "Play-based learning", "Experienced teachers"]
     },
     {
@@ -25,7 +25,7 @@ export default function Homepage() {
       name: "Elementary Program",
       grade: "1-5",
       description: "Comprehensive education with STEM focus and arts integration",
-      tuition: "$9,500/year",
+      tuition: "₹85,000/year",
       features: ["STEM curriculum", "Arts integration", "Advanced learning"]
     }
   ];
@@ -45,7 +45,17 @@ export default function Homepage() {
               A premier elementary school dedicated to nurturing young minds through innovative learning approaches and character development.
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <Button size="lg" className="text-lg" data-testid="button-apply-now">
+              <Button
+                size="lg"
+                className="text-lg"
+                data-testid="button-apply-now"
+                onClick={() => {
+                  // Open chatbot and trigger admission form
+                  if (window && window.dispatchEvent) {
+                    window.dispatchEvent(new CustomEvent('open-chatbot-admission'));
+                  }
+                }}
+              >
                 <GraduationCap className="mr-2 h-5 w-5" />
                 Apply Now
               </Button>
@@ -202,7 +212,13 @@ export default function Homepage() {
                     Contact Us
                   </Button>
                 </Link>
-                <Button variant="outline" onClick={() => setShowChatbot(true)} data-testid="button-chat-help">
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    window.dispatchEvent(new CustomEvent("open-chatbot"));
+                  }}
+                  data-testid="button-chat-help"
+                >
                   Ask Our AI Assistant
                 </Button>
               </div>
@@ -213,11 +229,7 @@ export default function Homepage() {
 
       <BottomNavigation />
       
-      {/* Chatbot Widget */}
-      <ChatbotWidget 
-        open={showChatbot} 
-        onOpenChange={setShowChatbot}
-      />
+      {/* Chatbot Widget removed from homepage; now only appears via TopNavigation */}
     </div>
   );
 }

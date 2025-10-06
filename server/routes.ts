@@ -1,205 +1,74 @@
-import type { Express } from "express";
-import { createServer, type Server } from "http";
-import { storage } from "./storage";
-import { 
-  insertStudentSchema, 
-  insertApplicationSchema, 
-  insertInquirySchema,
-  insertChatLogSchema,
-  updateApplicationSchema 
-} from "@shared/schema";
-import { generateSchoolAdmissionResponse, generateInquiryResponse } from "./gemini";
+// server/routes.ts
+import { Application, Request, Response } from "express";
+import { sendPromptToGemini } from "./gemini";
+import Applicant from "./models/Applicant";
+import Admission from "./models/Admission";
+import Fee from "./models/Fee";
 
-export async function registerRoutes(app: Express): Promise<Server> {
-  // Schools routes
-  app.get("/api/schools", async (req, res) => {
-    try {
-      const schools = await storage.getSchools();
-      res.json(schools);
-    } catch (error) {
-      res.status(500).json({ message: "Failed to get schools" });
-    }
-  });
+export function registerApiRoutes(app: Application) {
+  app.get("/api/health", (_, res: Response) => res.json({ ok: true }));
 
-  app.get("/api/schools/:id", async (req, res) => {
-    try {
-      const { id } = req.params;
-      const school = await storage.getSchool(id);
-      if (!school) {
-        return res.status(404).json({ message: "School not found" });
+  // Applicants
+    app.post("/api/applicants", async (req: Request, res: Response) => {
+      try {
+        console.log("Applicant payload received:", req.body);
+        const doc = await Applicant.create(req.body);
+        res.json(doc);
+      } catch (err) {
+        console.error("Applicant creation error:", err);
+        if (err instanceof Error) {
+          res.status(400).json({ error: err.message, stack: err.stack });
+        } else {
+          res.status(400).json({ error: "Unknown error", detail: err });
+        }
       }
-      res.json(school);
-    } catch (error) {
-      res.status(500).json({ message: "Failed to get school" });
-    }
+    });
+
+  app.get("/api/applicants", async (_, res: Response) => {
+    const docs = await Applicant.find().lean();
+    res.json(docs);
   });
 
-  // Programs routes
-  app.get("/api/programs", async (req, res) => {
+  // Admissions
+  app.post("/api/admissions", async (req: Request, res: Response) => {
     try {
-      const { schoolId } = req.query;
-      const programs = await storage.getPrograms(schoolId as string);
-      res.json(programs);
-    } catch (error) {
-      res.status(500).json({ message: "Failed to get programs" });
+      const admission = await Admission.create(req.body);
+      res.json(admission);
+    } catch (err) {
+      res.status(400).json({ error: (err as Error).message });
     }
   });
+  app.get("/api/admissions", async (_, res: Response) => {
+    const docs = await Admission.find().populate("applicantId").lean();
+    res.json(docs);
+  });
 
-  app.get("/api/programs/:id", async (req, res) => {
+  // Fees
+  app.post("/api/fees", async (req: Request, res: Response) => {
     try {
-      const { id } = req.params;
-      const program = await storage.getProgram(id);
-      if (!program) {
-        return res.status(404).json({ message: "Program not found" });
-      }
-      res.json(program);
-    } catch (error) {
-      res.status(500).json({ message: "Failed to get program" });
+      const fee = await Fee.create(req.body);
+      res.json(fee);
+    } catch (err) {
+      res.status(400).json({ error: (err as Error).message });
     }
   });
+  app.get("/api/fees", async (_, res: Response) => {
+    const docs = await Fee.find().lean();
+    res.json(docs);
+  });
 
-  // Students routes
-  app.get("/api/students", async (req, res) => {
+  // Chat (Gemini)
+  app.post("/api/chat", async (req: Request, res: Response) => {
     try {
-      const students = await storage.getStudents();
-      res.json(students);
-    } catch (error) {
-      res.status(500).json({ message: "Failed to get students" });
+      const { prompt } = req.body;
+      if (!prompt) return res.status(400).json({ error: "prompt required" });
+      const reply = await sendPromptToGemini(prompt);
+      res.json({ reply });
+    } catch (err) {
+      console.error("chat error", err);
+      res.status(500).json({ error: (err as Error).message });
     }
   });
 
-  app.post("/api/students", async (req, res) => {
-    try {
-      const validatedData = insertStudentSchema.parse(req.body);
-      const student = await storage.createStudent(validatedData);
-      res.status(201).json(student);
-    } catch (error) {
-      res.status(400).json({ message: "Invalid student data" });
-    }
-  });
-
-  // Applications routes
-  app.get("/api/applications", async (req, res) => {
-    try {
-      const { programId } = req.query;
-      const applications = await storage.getApplications(programId as string);
-      res.json(applications);
-    } catch (error) {
-      res.status(500).json({ message: "Failed to get applications" });
-    }
-  });
-
-  app.post("/api/applications", async (req, res) => {
-    try {
-      const validatedData = insertApplicationSchema.parse(req.body);
-      const application = await storage.createApplication(validatedData);
-      res.status(201).json(application);
-    } catch (error) {
-      res.status(400).json({ message: "Invalid application data" });
-    }
-  });
-
-  app.patch("/api/applications/:id", async (req, res) => {
-    try {
-      const { id } = req.params;
-      const validatedData = updateApplicationSchema.parse(req.body);
-      const application = await storage.updateApplication(id, validatedData);
-      
-      if (!application) {
-        return res.status(404).json({ message: "Application not found" });
-      }
-      
-      res.json(application);
-    } catch (error) {
-      res.status(400).json({ message: "Invalid application update data" });
-    }
-  });
-
-  // Inquiries routes
-  app.get("/api/inquiries", async (req, res) => {
-    try {
-      const inquiries = await storage.getInquiries();
-      res.json(inquiries);
-    } catch (error) {
-      res.status(500).json({ message: "Failed to get inquiries" });
-    }
-  });
-
-  app.post("/api/inquiries", async (req, res) => {
-    try {
-      const validatedData = insertInquirySchema.parse(req.body);
-      const inquiry = await storage.createInquiry(validatedData);
-      res.status(201).json(inquiry);
-    } catch (error) {
-      res.status(400).json({ message: "Invalid inquiry data" });
-    }
-  });
-
-  // Chatbot routes
-  app.post("/api/chat", async (req, res) => {
-    try {
-      const { message, sessionId, context } = req.body;
-      
-      if (!message || !sessionId) {
-        return res.status(400).json({ message: "Message and sessionId are required" });
-      }
-
-      // Generate AI response
-      const botResponse = await generateSchoolAdmissionResponse(message, context);
-      
-      // Log the conversation
-      await storage.createChatLog({
-        sessionId,
-        userMessage: message,
-        botResponse: botResponse.message,
-        userType: "visitor",
-        metadata: { context, intent: botResponse.intent }
-      });
-
-      res.json(botResponse);
-    } catch (error) {
-      console.error("Chat error:", error);
-      res.status(500).json({ message: "Failed to process chat message" });
-    }
-  });
-
-  app.get("/api/chat/:sessionId", async (req, res) => {
-    try {
-      const { sessionId } = req.params;
-      const chatLogs = await storage.getChatLogs(sessionId);
-      res.json(chatLogs);
-    } catch (error) {
-      res.status(500).json({ message: "Failed to get chat history" });
-    }
-  });
-
-  // AI-powered inquiry response generation (for admin use)
-  app.post("/api/inquiries/:id/generate-response", async (req, res) => {
-    try {
-      const { id } = req.params;
-      const inquiry = await storage.getInquiries();
-      const targetInquiry = inquiry.find(i => i.id === id);
-      
-      if (!targetInquiry) {
-        return res.status(404).json({ message: "Inquiry not found" });
-      }
-
-      const generatedResponse = await generateInquiryResponse(
-        targetInquiry.subject, 
-        targetInquiry.message
-      );
-      
-      res.json({ suggestedResponse: generatedResponse });
-    } catch (error) {
-      res.status(500).json({ message: "Failed to generate response" });
-    }
-  });
-
-  // Health check
-  app.get("/api/health", (req, res) => {
-    res.json({ status: "ok", service: "school-admission-api" });
-  });
-
-  const httpServer = createServer(app);
-  return httpServer;
+  // Example: replace with your static serving config if you build the client
 }

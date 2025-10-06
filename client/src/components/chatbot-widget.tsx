@@ -1,226 +1,365 @@
-import { useState, useRef, useEffect } from "react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Badge } from "@/components/ui/badge";
-import { MessageCircle, Send, Bot, User, Loader2 } from "lucide-react";
-import { useMutation } from "@tanstack/react-query";
-import { apiRequest } from "@/lib/queryClient";
-import { useToast } from "@/hooks/use-toast";
+import React, { useState, useRef, useEffect } from "react";
+import { Send, Bot, User, IndianRupee } from "lucide-react";
 
-interface ChatMessage {
+type Message = {
   id: string;
   type: "user" | "bot";
-  message: string;
-  timestamp: Date;
-  suggestedActions?: string[];
-}
+  text: string | React.ReactNode;
+};
 
 interface ChatbotWidgetProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
-export function ChatbotWidget({ open, onOpenChange }: ChatbotWidgetProps) {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [inputMessage, setInputMessage] = useState("");
-  const [sessionId] = useState(() => `session-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`);
-  const { toast } = useToast();
+export const ChatbotWidget: React.FC<ChatbotWidgetProps> = ({
+  open = true,
+  onOpenChange,
+}) => {
+  const [showAdmissionForm, setShowAdmissionForm] = useState(false);
+  const [admissionForm, setAdmissionForm] = useState({
+    name: "",
+    email: "",
+    phone: "",
+    dob: "",
+    program: "",
+  });
+  const [programs, setPrograms] = useState<
+    { id: string; name: string; tuition: number }[]
+  >([]);
+  const [messages, setMessages] = useState<Message[]>([
+    {
+      id: "init-bot",
+      type: "bot",
+      text: "Hello! I can help with the online school admission process. Ask me anything or try a suggestion.",
+    },
+  ]);
+  const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  };
-
+  // Fetch available programs on load
   useEffect(() => {
-    scrollToBottom();
+    fetch("/api/programs")
+      .then((res) => res.json())
+      .then((data) => setPrograms(data))
+      .catch(() => {
+        // Fail silently, avoid crashing UI
+      });
+
+    // Event listener to auto-open chatbot & admission form
+    const handler = () => {
+      if (!open && onOpenChange) onOpenChange(true);
+      setTimeout(() => setShowAdmissionForm(true), 200);
+    };
+    window.addEventListener("open-chatbot-admission", handler);
+
+    return () =>
+      window.removeEventListener("open-chatbot-admission", handler);
+  }, [open, onOpenChange]);
+
+  // Auto-scroll when messages update
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  // Initialize with welcome message
-  useEffect(() => {
-    if (open && messages.length === 0) {
-      setMessages([{
-        id: `msg-${Date.now()}`,
-        type: "bot",
-        message: "Hello! I'm here to help you with questions about Greenwood Elementary Academy. You can ask me about our programs, admissions process, tuition, or any other questions you might have!",
-        timestamp: new Date(),
-        suggestedActions: ["View Programs", "Admission Requirements", "Schedule Tour", "Contact Information"]
-      }]);
-    }
-  }, [open]);
+  const addMessage = (message: Message) =>
+    setMessages((prev) => [...prev, message]);
 
-  const sendMessageMutation = useMutation({
-    mutationFn: async (message: string) => {
-      const response = await apiRequest("POST", "/api/chat", {
-        message,
-        sessionId,
-        context: {
-          page: "homepage", // Could be dynamic based on current page
-        }
+  const sendMessage = async (messageText: string) => {
+    if (!messageText.trim() || showAdmissionForm) return;
+
+    addMessage({ id: `user-${Date.now()}`, type: "user", text: messageText });
+    setInput("");
+    setLoading(true);
+
+    try {
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: messageText }),
       });
-      return response;
-    },
-    onSuccess: (response) => {
-      const botMessage: ChatMessage = {
-        id: `msg-${Date.now()}-bot`,
+
+      const data = await response.json();
+      addMessage({
+        id: `bot-${Date.now()}`,
         type: "bot",
-        message: response.message,
-        timestamp: new Date(),
-        suggestedActions: response.suggestedActions
+        text: response.ok
+          ? data.reply || "Sorry, I couldn't process that."
+          : `Error: ${data.error || "Unknown error"}`,
+      });
+    } catch (error: any) {
+      addMessage({
+        id: `bot-error-${Date.now()}`,
+        type: "bot",
+        text: `Network error: ${error.message}`,
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleAdmissionChange = (field: string, value: string) =>
+    setAdmissionForm((f) => ({ ...f, [field]: value }));
+
+  const handleAdmissionSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!admissionForm.name) {
+      addMessage({
+        id: `bot-val-${Date.now()}`,
+        type: "bot",
+        text: "Please enter your name.",
+      });
+      return;
+    }
+
+    setLoading(true);
+    addMessage({
+      id: `bot-submitting-${Date.now()}`,
+      type: "bot",
+      text: "Submitting your application...",
+    });
+
+    try {
+      const applicantPayload = {
+        ...admissionForm,
+        dob: admissionForm.dob ? new Date(admissionForm.dob) : undefined,
       };
-      setMessages(prev => [...prev, botMessage]);
-    },
-    onError: () => {
-      toast({
-        title: "Error",
-        description: "Failed to send message. Please try again.",
-        variant: "destructive",
+
+      // Create applicant
+      const res1 = await fetch("/api/applicants", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(applicantPayload),
       });
-    },
-  });
+      if (!res1.ok) throw new Error("Applicant creation failed");
 
-  const handleSendMessage = () => {
-    if (!inputMessage.trim() || sendMessageMutation.isPending) return;
+      const applicant = await res1.json();
 
-    const userMessage: ChatMessage = {
-      id: `msg-${Date.now()}-user`,
-      type: "user",
-      message: inputMessage.trim(),
-      timestamp: new Date(),
-    };
+      // Create admission
+      const res2 = await fetch("/api/admissions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          applicantId: applicant.id || applicant._id,
+          program: admissionForm.program,
+        }),
+      });
+      if (!res2.ok) throw new Error("Admission creation failed");
 
-    setMessages(prev => [...prev, userMessage]);
-    sendMessageMutation.mutate(inputMessage.trim());
-    setInputMessage("");
-  };
+      addMessage({
+        id: `bot-done-${Date.now()}`,
+        type: "bot",
+        text: "Application submitted successfully! Our team will contact you soon.",
+      });
 
-  const handleSuggestedAction = (action: string) => {
-    setInputMessage(action);
-    handleSendMessage();
-  };
-
-  const handleKeyPress = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      handleSendMessage();
+      setShowAdmissionForm(false);
+      setAdmissionForm({
+        name: "",
+        email: "",
+        phone: "",
+        dob: "",
+        program: "",
+      });
+    } catch (err: any) {
+      addMessage({
+        id: `bot-err-${Date.now()}`,
+        type: "bot",
+        text: err.message || "Submission failed. Please try again later.",
+      });
+    } finally {
+      setLoading(false);
     }
   };
+
+  // Message bubble component
+  const MessageBubble = ({ message }: { message: Message }) => {
+    const isUser = message.type === "user";
+    return (
+      <div
+        className={`flex items-start gap-3 ${
+          isUser ? "justify-end" : "justify-start"
+        }`}
+      >
+        {!isUser && (
+          <div className="w-8 h-8 bg-gray-200 rounded-full flex items-center justify-center">
+            <Bot className="w-5 h-5 text-gray-600" />
+          </div>
+        )}
+        <div
+          className={`px-4 py-2 rounded-2xl max-w-[85%] whitespace-pre-wrap ${
+            isUser
+              ? "bg-blue-500 text-white rounded-br-lg"
+              : "bg-gray-100 text-gray-800 rounded-bl-lg"
+          }`}
+        >
+          {message.text}
+        </div>
+        {isUser && (
+          <div className="w-8 h-8 bg-gray-200 rounded-full flex items-center justify-center">
+            <User className="w-5 h-5 text-gray-600" />
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  if (!open) return null;
 
   return (
-    <>
-      {/* Floating Chat Button */}
-      {!open && (
-        <Button
-          onClick={() => onOpenChange(true)}
-          className="fixed bottom-20 md:bottom-6 right-6 w-14 h-14 rounded-full shadow-lg z-50"
-          data-testid="button-open-chat"
-        >
-          <MessageCircle className="h-6 w-6" />
-        </Button>
-      )}
-
-      {/* Chat Dialog */}
-      <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="sm:max-w-md h-[600px] flex flex-col">
-          <DialogHeader>
-            <DialogTitle className="flex items-center">
-              <Bot className="h-5 w-5 mr-2 text-primary" />
-              Admissions Assistant
-            </DialogTitle>
-          </DialogHeader>
-          
-          <div className="flex-1 flex flex-col">
-            {/* Messages Area */}
-            <ScrollArea className="flex-1 pr-4">
-              <div className="space-y-4">
-                {messages.map((message) => (
-                  <div
-                    key={message.id}
-                    className={`flex ${message.type === "user" ? "justify-end" : "justify-start"}`}
-                  >
-                    <div
-                      className={`max-w-[80%] rounded-lg p-3 ${
-                        message.type === "user"
-                          ? "bg-primary text-primary-foreground"
-                          : "bg-muted"
-                      }`}
-                    >
-                      <div className="flex items-start space-x-2">
-                        {message.type === "bot" && (
-                          <Bot className="h-4 w-4 mt-1 text-primary" />
-                        )}
-                        {message.type === "user" && (
-                          <User className="h-4 w-4 mt-1" />
-                        )}
-                        <div className="flex-1">
-                          <p className="text-sm">{message.message}</p>
-                          {message.suggestedActions && message.suggestedActions.length > 0 && (
-                            <div className="mt-2 flex flex-wrap gap-1">
-                              {message.suggestedActions.map((action, index) => (
-                                <Badge
-                                  key={index}
-                                  variant="outline"
-                                  className="cursor-pointer hover:bg-primary hover:text-primary-foreground text-xs"
-                                  onClick={() => handleSuggestedAction(action)}
-                                  data-testid={`suggested-action-${index}`}
-                                >
-                                  {action}
-                                </Badge>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-                
-                {/* Loading indicator */}
-                {sendMessageMutation.isPending && (
-                  <div className="flex justify-start">
-                    <div className="bg-muted rounded-lg p-3">
-                      <div className="flex items-center space-x-2">
-                        <Bot className="h-4 w-4 text-primary" />
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                        <span className="text-sm text-muted-foreground">Thinking...</span>
-                      </div>
-                    </div>
-                  </div>
-                )}
-                
-                <div ref={messagesEndRef} />
-              </div>
-            </ScrollArea>
-
-            {/* Input Area */}
-            <div className="border-t pt-4 mt-4">
-              <div className="flex space-x-2">
-                <Input
-                  value={inputMessage}
-                  onChange={(e) => setInputMessage(e.target.value)}
-                  onKeyPress={handleKeyPress}
-                  placeholder="Ask about admissions, programs, or anything else..."
-                  disabled={sendMessageMutation.isPending}
-                  className="flex-1"
-                  data-testid="input-chat-message"
-                />
-                <Button
-                  onClick={handleSendMessage}
-                  disabled={!inputMessage.trim() || sendMessageMutation.isPending}
-                  size="sm"
-                  data-testid="button-send-message"
-                >
-                  <Send className="h-4 w-4" />
-                </Button>
-              </div>
-              <p className="text-xs text-muted-foreground mt-2">
-                Ask me about programs, admissions, tuition, tours, or anything else!
-              </p>
-            </div>
+    <div className="w-full max-w-md mx-auto bg-white rounded-3xl shadow-2xl flex flex-col h-[600px] fixed bottom-8 right-8 z-50 border-2 border-primary/60">
+      {/* Header */}
+      <div className="p-4 border-b flex items-center justify-between bg-gradient-to-r from-primary/10 to-accent/10 rounded-t-3xl">
+        <div className="flex items-center gap-2">
+          <span className="w-9 h-9 bg-primary/80 rounded-full flex items-center justify-center shadow">
+            <IndianRupee className="text-white w-6 h-6" />
+          </span>
+          <div>
+            <h3 className="text-xl font-bold text-primary">Admission Chatbot</h3>
+            <p className="text-sm text-gray-500">
+              Your guide to the admission process
+            </p>
           </div>
-        </DialogContent>
-      </Dialog>
-    </>
+        </div>
+        {onOpenChange && (
+          <button
+            onClick={() => onOpenChange(false)}
+            className="p-1 rounded-full hover:bg-primary/10 text-primary"
+          >
+            ✕
+          </button>
+        )}
+      </div>
+
+      {/* Chat area */}
+      <div className="flex-1 p-4 overflow-y-auto space-y-4 bg-gradient-to-b from-white via-primary/5 to-accent/5">
+        {messages.map((msg) => (
+          <MessageBubble key={msg.id} message={msg} />
+        ))}
+        {loading && (
+          <div className="px-4 py-2 bg-gray-100 rounded-2xl text-gray-500">
+            ...
+          </div>
+        )}
+
+        {/* Admission Form */}
+        {showAdmissionForm && (
+          <form
+            onSubmit={handleAdmissionSubmit}
+            className="bg-white border rounded-lg p-4 mt-2 space-y-2 shadow"
+          >
+            <div className="font-semibold text-primary mb-2">
+              Admission Form
+            </div>
+            <input
+              className="border rounded px-2 py-1 w-full"
+              placeholder="Full Name"
+              value={admissionForm.name}
+              onChange={(e) => handleAdmissionChange("name", e.target.value)}
+              required
+            />
+            <input
+              className="border rounded px-2 py-1 w-full"
+              placeholder="Email"
+              type="email"
+              value={admissionForm.email}
+              onChange={(e) => handleAdmissionChange("email", e.target.value)}
+              required
+            />
+            <input
+              className="border rounded px-2 py-1 w-full"
+              placeholder="Phone"
+              value={admissionForm.phone}
+              onChange={(e) => handleAdmissionChange("phone", e.target.value)}
+              required
+            />
+            <input
+              className="border rounded px-2 py-1 w-full"
+              placeholder="Date of Birth"
+              type="date"
+              value={admissionForm.dob}
+              onChange={(e) => handleAdmissionChange("dob", e.target.value)}
+              required
+            />
+            <select
+              className="border rounded px-2 py-1 w-full"
+              value={admissionForm.program}
+              onChange={(e) => handleAdmissionChange("program", e.target.value)}
+              required
+            >
+              <option value="">Select Program</option>
+              {programs.map((p) => (
+                <option key={p.id} value={p.name}>
+                  {`${p.name} — ₹${p.tuition.toLocaleString("en-IN")}/year`}
+                </option>
+              ))}
+            </select>
+            <div className="flex gap-2 mt-2">
+              <button
+                type="submit"
+                className="flex-1 bg-primary text-white px-3 py-1 rounded"
+              >
+                Submit
+              </button>
+              <button
+                type="button"
+                className="flex-1 border rounded px-3 py-1"
+                onClick={() => setShowAdmissionForm(false)}
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        )}
+
+        <div ref={messagesEndRef} />
+      </div>
+
+      {/* Input */}
+      {!showAdmissionForm && (
+        <div className="p-4 border-t bg-gradient-to-r from-primary/5 to-accent/5 rounded-b-3xl">
+          {/* Quick suggestions */}
+          <div className="flex gap-2 mb-3">
+            <button
+              onClick={() => sendMessage("Fees")}
+              className="px-3 py-1 bg-gray-100 rounded-full"
+            >
+              Fees
+            </button>
+            <button
+              onClick={() => sendMessage("Programs")}
+              className="px-3 py-1 bg-gray-100 rounded-full"
+            >
+              Programs
+            </button>
+            <button
+              onClick={() => sendMessage("Documents Required")}
+              className="px-3 py-1 bg-gray-100 rounded-full"
+            >
+              Documents Required
+            </button>
+          </div>
+
+          {/* Text input */}
+          <div className="relative">
+            <input
+              type="text"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && sendMessage(input)}
+              placeholder="Ask a question..."
+              className="w-full pl-4 pr-12 py-2 border-2 border-primary/30 rounded-full focus:ring-2 focus:ring-primary"
+            />
+            <button
+              onClick={() => sendMessage(input)}
+              disabled={loading || !input.trim()}
+              className="absolute right-1 top-1/2 -translate-y-1/2 p-2 bg-primary text-white rounded-full hover:bg-accent disabled:bg-gray-300"
+            >
+              <Send className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
   );
-}
+};

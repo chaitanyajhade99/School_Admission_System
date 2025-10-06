@@ -2,6 +2,7 @@ import { GraduationCap, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { ChatbotWidget } from "@/components/chatbot-widget";
+import { Link } from "wouter";
 
 export function TopNavigation() {
   const [showChatbot, setShowChatbot] = useState(false);
@@ -22,21 +23,21 @@ export function TopNavigation() {
           
           {/* Desktop Navigation */}
           <nav className="hidden md:flex items-center space-x-6">
-            <a href="/" className="text-muted-foreground hover:text-foreground transition-colors">
-              Home
-            </a>
-            <a href="/programs" className="text-muted-foreground hover:text-foreground transition-colors">
-              Programs
-            </a>
-            <a href="/admissions" className="text-muted-foreground hover:text-foreground transition-colors">
-              Admissions
-            </a>
-            <a href="/about" className="text-muted-foreground hover:text-foreground transition-colors">
-              About
-            </a>
-            <a href="/contact" className="text-muted-foreground hover:text-foreground transition-colors">
-              Contact
-            </a>
+            <Link href="/">
+              <span className="text-muted-foreground hover:text-foreground transition-colors cursor-pointer">Home</span>
+            </Link>
+            <Link href="/programs">
+              <span className="text-muted-foreground hover:text-foreground transition-colors cursor-pointer">Programs</span>
+            </Link>
+            <Link href="/admissions">
+              <span className="text-muted-foreground hover:text-foreground transition-colors cursor-pointer">Admissions</span>
+            </Link>
+            <Link href="/about">
+              <span className="text-muted-foreground hover:text-foreground transition-colors cursor-pointer">About</span>
+            </Link>
+            <Link href="/contact">
+              <span className="text-muted-foreground hover:text-foreground transition-colors cursor-pointer">Contact</span>
+            </Link>
           </nav>
           
           <div className="flex items-center space-x-3">
@@ -51,7 +52,13 @@ export function TopNavigation() {
               <span className="absolute -top-1 -right-1 w-3 h-3 bg-primary rounded-full"></span>
             </Button>
             
-            <Button size="sm" data-testid="button-apply-now-header">
+            <Button
+              size="sm"
+              data-testid="button-apply-now-header"
+              onClick={() => {
+                window.dispatchEvent(new CustomEvent("open-chatbot-admission"));
+              }}
+            >
               Apply Now
             </Button>
           </div>
